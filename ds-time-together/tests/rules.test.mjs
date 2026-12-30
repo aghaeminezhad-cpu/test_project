@@ -40,17 +40,17 @@ test("a second member receives a live calendar update",async()=>{
  const a=env.authenticatedContext("a",{email_verified:true}).firestore();
  const b=env.authenticatedContext("b",{email_verified:true}).firestore();
  const target="ABCDEFGHIJKLMNOPQRST";
- let unsubscribe;
- const received=new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>{unsubscribe?.();reject(Error("Timed out waiting for live update"))},10000);
-  unsubscribe=onSnapshot(collection(b,"calendars","shared","entries"),s=>{
-   if(s.docs.some(d=>d.id===target&&d.data().status==="free")){
-    clearTimeout(timer);unsubscribe();resolve();
-   }
-  },e=>{clearTimeout(timer);reject(e)});
- });
+ let unsubscribe,readyResolve,changeResolve,fail;
+ const ready=new Promise(r=>readyResolve=r);
+ const changed=new Promise((r,j)=>{changeResolve=r;fail=j});
+ const timer=setTimeout(()=>fail(Error("Timed out waiting for live update")),30000);
  try{
+  unsubscribe=onSnapshot(collection(b,"calendars","shared","entries"),{includeMetadataChanges:true},s=>{
+   if(!s.metadata.fromCache)readyResolve();
+   if(s.docs.some(d=>d.id===target&&d.data().status==="free"))changeResolve();
+  },fail);
+  await Promise.race([ready,changed]);
   await setDoc(doc(a,"calendars","shared","entries",target),entry);
-  await received;
- }finally{unsubscribe?.()}
+  await changed;
+ }finally{clearTimeout(timer);unsubscribe?.()}
 });
