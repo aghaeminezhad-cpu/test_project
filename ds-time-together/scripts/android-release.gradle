@@ -1,7 +1,7 @@
 android {
     defaultConfig {
-        versionCode (System.getenv("GITHUB_RUN_NUMBER") ?: "3").toInteger()
-        versionName "3.0.0"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "3").toInteger()
+        versionName = "3.0.0"
     }
     if (System.getenv("ANDROID_KEYSTORE_PATH")) {
         signingConfigs {
@@ -22,3 +22,4 @@ android {
         }
     }
 }
+
