@@ -1,7 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#100710"><link rel="stylesheet" href="style.css"><title>D/S Time Together</title></head>
 <body><header><img src="icon.png" alt=""><div><h1>D/S Time Together</h1><p>Our time, your command.</p></div></header>
-<main><p class="download"><a href="/downloads/ds-time-together.apk" download="ds-time-together.apk">Download Android APK</a></p><section class="edit" id="auth-panel"><h3>Private calendar</h3><p id="message" role="status" class="hint">Connecting…</p><div id="signin"><label>Email<input id="email" type="email" autocomplete="username"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button id="login">Sign in</button> <button id="register">Create account</button></div><div id="account" hidden><p id="identity" class="hint"></p><button id="verify" hidden>Resend verification</button> <button id="refresh">Check access</button> <button id="logout">Sign out</button></div></section><div id="calendar" hidden><section class="intro"><small>MELIM × MIKA</small><h2>Make room for <em>our time.</em></h2><p>Set your free and busy hours in your own timezone. Each calendar is shown in the other person's timezone, and shared free hours can be viewed in either Iran or Spain time.</p><b>Melim · Iran　↔　Mika · Spain</b></section>
+<main><p class="download"><a href="https://github.com/aghaeminezhad-cpu/test_project/releases/latest/download/ds-time-together.apk">Download latest Android APK</a></p><p id="message" role="status" class="hint">Connecting…</p><section class="edit" id="auth-panel"><h3>Private calendar</h3>
+<div id="setup" hidden><p>Pair once on each phone. This device stays connected when you reopen the app.</p>
+<button id="create-space">Create calendar as Melim</button>
+<label>Party code from Melim<input id="party-code" autocomplete="off" placeholder="Enter party code"></label><button id="join-space">Join as Mika</button>
+<label>Recovery key<input id="recover-code" autocomplete="off" type="password"></label><button id="recover-space">Recover calendar</button>
+<details><summary>Import an existing email calendar</summary><label>Email<input id="email" type="email" autocomplete="username"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button id="legacy-login">Sign in to existing account</button><button id="legacy-import" hidden>Copy existing calendar as Melim</button></details>
+</div></section><div id="calendar" hidden><section class="intro"><small>MELIM × MIKA</small><h2>Make room for <em>our time.</em></h2><p>Set your free and busy hours in your own timezone. Each calendar is shown in the other person's timezone, and shared free hours can be viewed in either Iran or Spain time.</p><b>Melim · Iran　↔　Mika · Spain</b></section>
 <nav><button id="prev" aria-label="Previous week">←</button><strong id="week"></strong><button id="next" aria-label="Next week">→</button></nav>
 <div class="tabs"><button data-view="melim">Melim</button><button data-view="mika">Mika</button><button data-view="overlap">Time Together</button></div>
 <p id="week-zone" class="view-note"></p>
@@ -10,5 +16,11 @@
 <section class="edit"><h3>Update availability</h3><p class="hint">Enter the time in the selected person's own local timezone. The other view will convert it automatically.</p>
 <label>Calendar<select id="who"><option value="melim">Melim · Iran</option><option value="mika">Mika · Spain</option></select></label>
 <div class="fields"><label>Date<input id="date" type="date"></label><label>Start<input id="start" type="time" value="20:00" step="1800"></label><label>End<input id="end" type="time" value="23:00" step="1800"></label><label>Status<select id="status"><option value="free">Free</option><option value="busy">Busy</option></select></label></div>
-<button id="save" class="save">Save time</button><p class="hint">Changes sync privately to both calendar members.</p></section></div></main>
+<button id="save" class="save">Save time</button><p class="hint">Changes sync privately to both calendar members.</p></section>
+<section class="edit"><h3>Calendar safety</h3><p id="identity" class="hint"></p>
+<button id="invite" hidden>Create party code</button><p id="invite-value" class="secret"></p>
+<button id="show-recovery">Show recovery key</button><p id="recovery-value" class="secret"></p>
+<p class="hint">Keep your recovery key somewhere private outside the app. It grants access to this calendar.</p>
+<button id="export">Export backup</button><label>Restore backup<input id="import-file" type="file" accept=".json,application/json"></label>
+<details><summary>Trash</summary><div id="trash"></div></details></section></div></main>
 <script src="bundle.js"></script></body></html>

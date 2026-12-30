@@ -4,15 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.mjs --bundle --format=iife --target=es2020 --outfile=www/bundle.js",
+    "build": "esbuild src/main.mjs --bundle --minify --format=iife --target=es2020 --outfile=www/bundle.js",
     "test": "node --test tests/time.test.mjs",
     "android": "cap sync android",
     "configure": "node scripts/configure.mjs",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-ds-time-together \"node --test tests/rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-ds-time-together \"node --test --test-concurrency=1 tests/rules.test.mjs tests/pairing.test.mjs\""
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
     "firebase": "^13.5.1"
   },
   "devDependencies": {

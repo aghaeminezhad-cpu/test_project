@@ -34,6 +34,69 @@ service cloud.firestore {
     request.resource.data.person == resource.data.person;
    allow delete: if isMember();
   }
+  function signedIn() { return request.auth != null; }
+  function spaceMember(sid) {
+   return signedIn() && exists(/databases/$(database)/documents/spaces/$(sid)/members/$(request.auth.uid));
+  }
+  function memberRole(sid) {
+   return get(/databases/$(database)/documents/spaces/$(sid)/members/$(request.auth.uid)).data.person;
+  }
+  function validSecret(s) { return s.matches('^[a-f0-9]{32,64}$'); }
+  match /spaces/{sid} {
+   allow create: if signedIn() && sid.matches('^[A-Za-z0-9]{20}$') &&
+    request.resource.data.keys().hasOnly(['owner']) && request.resource.data.owner == request.auth.uid;
+   allow get: if spaceMember(sid);
+   allow list, update, delete: if false;
+   match /members/{uid} {
+    allow get: if signedIn() && uid == request.auth.uid;
+    allow list, update, delete: if false;
+    allow create: if signedIn() && uid == request.auth.uid &&
+     request.resource.data.keys().hasOnly(['person','proof','kind']) &&
+     request.resource.data.person in ['melim','mika'] && (
+      (request.resource.data.kind == 'owner' && request.resource.data.person == 'melim' &&
+       request.resource.data.proof == '' &&
+       getAfter(/databases/$(database)/documents/spaces/$(sid)).data.owner == uid) ||
+      (request.resource.data.kind == 'invite' && validSecret(request.resource.data.proof) &&
+       getAfter(/databases/$(database)/documents/pairInvites/$(request.resource.data.proof)).data.space == sid &&
+       getAfter(/databases/$(database)/documents/pairInvites/$(request.resource.data.proof)).data.person == request.resource.data.person &&
+       getAfter(/databases/$(database)/documents/pairInvites/$(request.resource.data.proof)).data.claimedBy == uid) ||
+      (request.resource.data.kind == 'recovery' && validSecret(request.resource.data.proof) &&
+       get(/databases/$(database)/documents/recoveryKeys/$(request.resource.data.proof)).data.space == sid &&
+       get(/databases/$(database)/documents/recoveryKeys/$(request.resource.data.proof)).data.person == request.resource.data.person));
+   }
+   match /entries/{id} {
+    allow read: if spaceMember(sid);
+    allow create: if spaceMember(sid) && id.matches('^[A-Za-z0-9]{20}$') && validCalendarEntry(request.resource.data);
+    allow update: if spaceMember(sid) && id.matches('^[A-Za-z0-9]{20}$') &&
+     validCalendarEntry(request.resource.data) && request.resource.data.person == resource.data.person;
+    allow delete: if false;
+   }
+  }
+  function validCalendarEntry(d) {
+   return d.keys().hasOnly(['person','start','end','status','deletedAt']) &&
+    isValidEntry({'person':d.person,'start':d.start,'end':d.end,'status':d.status}) &&
+    (!('deletedAt' in d) || d.deletedAt is timestamp);
+  }
+  match /pairInvites/{code} {
+   allow get: if signedIn() && validSecret(code);
+   allow list, delete: if false;
+   allow create: if signedIn() && validSecret(code) &&
+    request.resource.data.keys().hasOnly(['space','person','expires','claimedBy']) &&
+    spaceMember(request.resource.data.space) && memberRole(request.resource.data.space) == 'melim' &&
+    request.resource.data.person == 'mika' && request.resource.data.claimedBy == '' &&
+    request.resource.data.expires is timestamp && request.resource.data.expires > request.time &&
+    request.resource.data.expires <= request.time + duration.value(15,'m');
+   allow update: if signedIn() && resource.data.claimedBy == '' && resource.data.expires > request.time &&
+    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy']) &&
+    request.resource.data.claimedBy == request.auth.uid;
+  }
+  match /recoveryKeys/{key} {
+   allow get: if signedIn() && validSecret(key);
+   allow list, update, delete: if false;
+   allow create: if signedIn() && validSecret(key) &&
+    request.resource.data.keys().hasOnly(['space','person']) && spaceMember(request.resource.data.space) &&
+    request.resource.data.person == memberRole(request.resource.data.space);
+  }
   match /{document=**} {
    allow read, write: if false;
   }

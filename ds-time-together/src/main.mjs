@@ -1,15 +1,13 @@
-import {initializeApp} from "firebase/app";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,signOut,reload} from "firebase/auth";
-import {getFirestore,doc,collection,onSnapshot,writeBatch,deleteDoc,getDoc} from "firebase/firestore";
-import {config} from "./config.mjs";
+import {doc,collection,onSnapshot,writeBatch,updateDoc,serverTimestamp,deleteField} from "firebase/firestore";
+import {startPairing,exportBackup,importBackup} from "./pairing.mjs";
 import {TZ,dateParts,wallToEpoch,addDays,mondayDate,dateLabel,fmtRange,commonIntervals} from "./time.mjs";
 
 const $=id=>document.getElementById(id);
-let data={melim:[],mika:[]},view="melim",overlapView="melim",weekAnchor,db,auth,stop,member,user;
+let data={melim:[],mika:[]},view="melim",overlapView="melim",weekAnchor,db,stop,member,space,trash=[];
 const other=p=>p==="melim"?"mika":"melim";
 const viewerZone=()=>TZ[view==="overlap"?overlapView:view];
 const message=s=>{$("message").textContent=s};
-const entriesRef=()=>collection(db,"calendars","shared","entries");
+const entriesRef=()=>collection(db,"spaces",space,"entries");
 function clearData(){
  if(stop){stop();stop=null}
  member=null;data={melim:[],mika:[]};$("calendar").hidden=true;
@@ -38,7 +36,7 @@ function render(){
  $("grid").innerHTML=html+'</div>';
  $("grid").querySelectorAll(".remove").forEach(b=>b.onclick=async()=>{
   if(!confirm("Delete this availability?"))return;
-  try{await deleteDoc(doc(entriesRef(),b.dataset.id));message("Availability deleted.")}catch(e){message(e.message)}
+  try{await updateDoc(doc(entriesRef(),b.dataset.id),{deletedAt:serverTimestamp()});message("Moved to Trash.")}catch(e){message(e.message)}
  });
 }
 function resetWeek(){weekAnchor=mondayDate(dateParts(new Date(),viewerZone()));render()}
@@ -48,7 +46,7 @@ $("prev").onclick=()=>{weekAnchor=addDays(weekAnchor,-7);render()};
 $("next").onclick=()=>{weekAnchor=addDays(weekAnchor,7);render()};
 $("who").onchange=()=>{$("date").value=dateParts(new Date(),TZ[$("who").value])};
 $("save").onclick=async()=>{
- if(!member||!user)return;
+ if(!member||!space)return;
  try{
   const who=$("who").value,day=$("date").value,a=$("start").value,b=$("end").value,status=$("status").value;
   if(!day||!a||!b||a===b)throw Error("Choose a valid date and time range.");
@@ -56,7 +54,7 @@ $("save").onclick=async()=>{
   if(end<=start)throw Error("Check the time range.");
   const batch=writeBatch(db);
   for(const old of data[who].filter(x=>x.end>start&&x.start<end)){
-   batch.delete(doc(entriesRef(),old.id));
+   batch.update(doc(entriesRef(),old.id),{deletedAt:serverTimestamp()});
    for(const part of [{start:old.start,end:start},{start:end,end:old.end}]){
     if(part.end>part.start)batch.set(doc(entriesRef()),{...part,person:who,status:old.status});
    }
@@ -67,45 +65,45 @@ $("save").onclick=async()=>{
   view=other(who);weekAnchor=mondayDate(dateParts(new Date(start),viewerZone()));render();message("Availability saved.");
  }catch(e){message(e.message)}finally{$("save").disabled=false}
 };
-async function authorize(u){
- clearData();user=u;
- $("signin").hidden=!!u;$("account").hidden=!u;
- if(!u){message("Sign in or create an account to access the private calendar.");return}
- $("identity").textContent=u.email+" · UID "+u.uid;
- $("verify").hidden=u.emailVerified;
- if(!u.emailVerified){message("Verify your email before opening the calendar.");return}
- try{
-  const snap=await getDoc(doc(db,"members",u.uid));
-  if(user!==u)return;
-  if(!snap.exists()||!["melim","mika"].includes(snap.data().person)){message("Access pending. Ask the project administrator to add this UID to members.");return}
-  member=snap.data().person;$("calendar").hidden=false;
-  $("who").value=member;$("who").onchange();view=member;resetWeek();message("Connected. Changes sync automatically.");
-  stop=onSnapshot(entriesRef(),s=>{
-   data={melim:[],mika:[]};
-   s.forEach(d=>{const x=d.data();if(/^[A-Za-z0-9]{20}$/.test(d.id)&&data[x.person])data[x.person].push({...x,id:d.id})});
-   for(const p of ["melim","mika"])data[p].sort((a,b)=>a.start-b.start);
-   render();
-  },e=>{clearData();message("Calendar access failed: "+e.message)});
- }catch(e){message(e.message)}
+function renderTrash(){
+ const box=$("trash");box.replaceChildren();
+ if(!trash.length){box.textContent="Trash is empty.";return}
+ for(const e of trash){
+  const row=document.createElement("p"),label=document.createElement("span"),button=document.createElement("button");
+  label.textContent=e.person+" · "+new Date(e.start).toLocaleString("en",{timeZone:TZ[e.person]})+" · "+e.status+" ";
+  button.textContent="Restore";button.onclick=async()=>{
+   try{await updateDoc(doc(entriesRef(),e.id),{deletedAt:deleteField()});message("Availability restored.")}catch(err){message(err.message)}
+  };row.append(label,button);box.append(row);
+ }
 }
-$("login").onclick=async()=>{
- try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value=""}catch(e){message(e.message)}
-};
-$("register").onclick=async()=>{
- try{const c=await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value="";await sendEmailVerification(c.user);message("Verification email sent.")}catch(e){message(e.message)}
-};
-$("verify").onclick=async()=>{try{await sendEmailVerification(auth.currentUser);message("Verification email sent.")}catch(e){message(e.message)}};
-$("refresh").onclick=async()=>{try{await reload(auth.currentUser);await authorize(auth.currentUser)}catch(e){message(e.message)}};
-$("logout").onclick=async()=>{try{await signOut(auth);message("Signed out.")}catch(e){message(e.message)}};
-async function init(){
- try{
-  let settings=config;
-  if(!settings&&location.protocol==="https:"&&location.hostname.endsWith(".web.app")){
-   const r=await fetch("/__/firebase/init.json");if(r.ok)settings=await r.json();
-  }
-  if(!settings||settings.projectId!=="ds-time-together"||!settings.apiKey)throw Error("Firebase configuration is missing. Build with the project's Firebase web configuration.");
-  const app=initializeApp(settings);auth=getAuth(app);db=getFirestore(app);
-  onAuthStateChanged(auth,authorize,e=>message(e.message));
- }catch(e){message(e.message);$("signin").hidden=true}
-}
-init();
+startPairing((database,sid,role)=>{
+ db=database;space=sid;member=role;view=role;
+ $("who").value=role;$("who").onchange();$("calendar").hidden=false;
+ resetWeek();message("Connected. Changes sync automatically.");
+ stop=onSnapshot(entriesRef(),s=>{
+  data={melim:[],mika:[]};trash=[];
+  s.forEach(d=>{
+   const x={...d.data(),id:d.id};
+   if(x.deletedAt)trash.push(x);else if(data[x.person])data[x.person].push(x);
+  });
+  for(const p of ["melim","mika"])data[p].sort((a,b)=>a.start-b.start);
+  render();renderTrash();
+ },e=>message("Calendar access failed: "+e.message));
+ $("export").onclick=()=>exportBackup([...data.melim,...data.mika],trash, message);
+ $("import-file").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{
+   const rows=await importBackup(file);
+   if(!confirm("Restore "+rows.length+" entries into this calendar? Existing entries will be kept."))return;
+   for(let i=0;i<rows.length;i+=400){
+    const batch=writeBatch(db);
+    for(const row of rows.slice(i,i+400)){
+     const {deleted,...entry}=row;
+     batch.set(doc(entriesRef()),deleted?{...entry,deletedAt:serverTimestamp()}:entry);
+    }
+    await batch.commit();
+   }
+   message("Backup restored.");
+  }catch(err){message(err.message)}finally{e.target.value=""}
+ };
+});

@@ -2,3 +2,4 @@
 [hidden]{display:none!important}.remove{padding:1px 6px;font-size:15px;line-height:1.2;background:transparent}.edit input{max-width:420px}.hint{overflow-wrap:anywhere}
 
 .download{margin:0 0 10px}.download a{display:inline-block;background:#a94e7b;color:white;text-decoration:none;padding:9px 13px;border-radius:9px;font-weight:600}
+.secret { overflow-wrap: anywhere; user-select: all; font-family: monospace; }
