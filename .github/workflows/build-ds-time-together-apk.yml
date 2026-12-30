@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -38,8 +38,13 @@ jobs:
       - name: Test calendar and Firestore rules
         working-directory: ds-time-together
         run: |
+          npm audit --omit=dev --audit-level=high
           npm test
           npm run test:rules
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Build web and Android
         working-directory: ds-time-together
         run: |

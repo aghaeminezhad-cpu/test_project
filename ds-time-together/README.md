@@ -4,7 +4,7 @@ A compact Capacitor calendar for Melim and Mika. The two calendar tabs show the 
 
 ## Build and test
 
-Use Node 22, Java 21 and the Android SDK.
+Use Node 22, Java 25 for Firestore emulator tests, Java 21 for Android builds, and the Android SDK.
 
     npm install
     npm test
