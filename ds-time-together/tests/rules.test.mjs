@@ -1,7 +1,7 @@
 import test,{before,after} from "node:test";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertFails,assertSucceeds} from "@firebase/rules-unit-testing";
-import {doc,setDoc,getDoc,updateDoc,deleteDoc} from "firebase/firestore";
+import {doc,collection,onSnapshot,setDoc,getDoc,updateDoc,deleteDoc} from "firebase/firestore";
 let env;
 const id="abcdefghijklmnopqrst";
 const entry={person:"melim",start:1798734600000,end:1798745400000,status:"free"};
@@ -34,4 +34,23 @@ test("private calendar requires verified membership",async()=>{
  await assertFails(updateDoc(doc(a,...path),{status:123}));
  await assertSucceeds(updateDoc(doc(b,...path),{status:"busy"}));
  await assertSucceeds(deleteDoc(doc(b,...path)));
+});
+
+test("a second member receives a live calendar update",async()=>{
+ const a=env.authenticatedContext("a",{email_verified:true}).firestore();
+ const b=env.authenticatedContext("b",{email_verified:true}).firestore();
+ const target="ABCDEFGHIJKLMNOPQRST";
+ let unsubscribe;
+ const received=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{unsubscribe?.();reject(Error("Timed out waiting for live update"))},10000);
+  unsubscribe=onSnapshot(collection(b,"calendars","shared","entries"),s=>{
+   if(s.docs.some(d=>d.id===target&&d.data().status==="free")){
+    clearTimeout(timer);unsubscribe();resolve();
+   }
+  },e=>{clearTimeout(timer);reject(e)});
+ });
+ try{
+  await setDoc(doc(a,"calendars","shared","entries",target),entry);
+  await received;
+ }finally{unsubscribe?.()}
 });

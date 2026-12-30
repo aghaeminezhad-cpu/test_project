@@ -70,7 +70,7 @@ $("save").onclick=async()=>{
 async function authorize(u){
  clearData();user=u;
  $("signin").hidden=!!u;$("account").hidden=!u;
- if(!u)return;
+ if(!u){message("Sign in or create an account to access the private calendar.");return}
  $("identity").textContent=u.email+" · UID "+u.uid;
  $("verify").hidden=u.emailVerified;
  if(!u.emailVerified){message("Verify your email before opening the calendar.");return}
