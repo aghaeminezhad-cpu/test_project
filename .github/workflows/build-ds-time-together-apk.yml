@@ -38,7 +38,7 @@ jobs:
       - name: Test calendar and Firestore rules
         working-directory: ds-time-together
         run: |
-          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
           npm test
           npm run test:rules
       - uses: actions/setup-java@v4

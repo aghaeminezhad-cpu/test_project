@@ -20,5 +20,10 @@
     "esbuild": "^0.25.0",
     "@firebase/rules-unit-testing": "^6.0.0",
     "firebase-tools": "^16.0.1"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.2.3"
+    }
   }
 }
